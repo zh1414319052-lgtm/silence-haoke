@@ -1,6 +1,7 @@
 package me.lucky.silence
 
 import android.app.Activity
+import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 
@@ -11,6 +12,10 @@ class ShortcutActivity : Activity() {
         const val ACTION_DEACTIVATE = "$PREFIX.DEACTIVATE"
         const val ACTION_ACTIVATE_BLOCK = "$PREFIX.ACTIVATE_BLOCK"
         const val ACTION_DEACTIVATE_BLOCK = "$PREFIX.DEACTIVATE_BLOCK"
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,29 +50,27 @@ class ShortcutActivity : Activity() {
             Toast.LENGTH_SHORT
         ).show()
     }
-    
+
     private fun activateBlock() {
         val prefs = Preferences(this)
         prefs.isEnabled = true
         prefs.isBlockEnabled = true
-        // Update messages functionality when global state changes
         Utils.updateMessagesEnabled(this)
         Toast.makeText(
-            this, 
-            getString(R.string.shortcut_activate_block), 
+            this,
+            getString(R.string.shortcut_activate_block),
             Toast.LENGTH_SHORT
         ).show()
     }
-    
+
     private fun deactivateBlock() {
         val prefs = Preferences(this)
         prefs.isEnabled = false
         prefs.isBlockEnabled = false
-        // Update messages functionality when global state changes
         Utils.updateMessagesEnabled(this)
         Toast.makeText(
-            this, 
-            getString(R.string.shortcut_deactivate_block), 
+            this,
+            getString(R.string.shortcut_deactivate_block),
             Toast.LENGTH_SHORT
         ).show()
     }

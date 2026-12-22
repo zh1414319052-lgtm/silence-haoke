@@ -1,10 +1,17 @@
 package me.lucky.silence.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,75 +24,163 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import me.lucky.silence.Preferences
 import me.lucky.silence.R
-import me.lucky.silence.ui.common.Dimension
+import me.lucky.silence.screening.RepeatedRuleValidator
 import me.lucky.silence.ui.common.Screen
+import me.lucky.silence.ui.theme.PrecisionCard
+import me.lucky.silence.ui.theme.PrecisionStatusLed
+import me.lucky.silence.ui.theme.PrecisionTextField
+import me.lucky.silence.ui.theme.SilenceTheme
+import me.lucky.silence.ui.theme.SilenceThemeTokens
 
 @Composable
 fun RepeatedScreen(prefs: Preferences, onBackPressed: () -> Boolean) {
+    val colors = SilenceThemeTokens.colors
     var countText by rememberSaveable { mutableStateOf(prefs.repeatedCount.toString()) }
     var minutesText by rememberSaveable { mutableStateOf(prefs.repeatedMinutes.toString()) }
     var timeoutText by rememberSaveable { mutableStateOf(prefs.repeatedBurstTimeout.toString()) }
 
+    val parsedCount = countText.toIntOrNull()
+    val parsedMinutes = minutesText.toIntOrNull()
+    val parsedTimeout = timeoutText.toIntOrNull()
+
+    val countError = !RepeatedRuleValidator.isValidCount(parsedCount)
+    val minutesError = !RepeatedRuleValidator.isValidMinutes(parsedMinutes)
+    val timeoutError = !RepeatedRuleValidator.isValidTimeoutSeconds(parsedTimeout)
+
+    val effectiveCount = if (!countError && parsedCount != null) parsedCount else prefs.repeatedCount.coerceAtLeast(RepeatedRuleValidator.MIN_COUNT)
+    val effectiveMinutes = if (!minutesError && parsedMinutes != null) parsedMinutes else prefs.repeatedMinutes.coerceAtLeast(RepeatedRuleValidator.MIN_MINUTES)
+    val effectiveTimeout = if (!timeoutError && parsedTimeout != null) parsedTimeout else prefs.repeatedBurstTimeout.coerceAtLeast(0)
+
     Screen(title = R.string.repeated_main, onBackPressed = onBackPressed) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimension.PADDING)) {
-            OutlinedTextField(
-                label = { Text(stringResource(R.string.repeated_count)) },
-                value = countText,
-                singleLine = true,
-                onValueChange = { newValue ->
-                    countText = newValue.filter { it.isDigit() }
-                    newValue.toIntOrNull()?.let { prefs.repeatedCount = it }
-                },
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-            Spacer(modifier = Modifier.padding(Dimension.TEXT_FIELD_DESCRIPTION_VERTICAL_PADDING))
-            OutlinedTextField(
-                label = { Text(stringResource(R.string.repeated_minutes)) },
-                value = minutesText,
-                singleLine = true,
-                onValueChange = { newValue ->
-                    minutesText = newValue.filter { it.isDigit() }
-                    newValue.toIntOrNull()?.let { prefs.repeatedMinutes = it }
-                },
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-        }
-        Text(
-            stringResource(R.string.repeated_settings_description),
-            fontSize = Dimension.DESCRIPTION_FONT_SIZE,
-            lineHeight = Dimension.DESCRIPTION_LINE_SIZE,
-            modifier = Modifier.padding(horizontal = Dimension.TEXT_FIELD_DESCRIPTION_HORIZONTAL_PADDING)
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimension.PADDING)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            shape = RoundedCornerShape(10.dp),
+            color = colors.carbonPanel,
+            border = BorderStroke(1.dp, colors.carbonPanelBorder),
         ) {
-            OutlinedTextField(
-                label = { Text(stringResource(R.string.repeated_burst_timeout_hint)) },
-                value = timeoutText,
-                singleLine = true,
-                onValueChange = { newValue ->
-                    timeoutText = newValue.filter { it.isDigit() }
-                    newValue.toIntOrNull()?.let { prefs.repeatedBurstTimeout = it }
-                },
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PrecisionStatusLed(
+                    color = if (effectiveCount >= effectiveMinutes) colors.warning else colors.signalOrange,
+                    coreSize = 8.dp,
+                    haloSize = 16.dp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            R.string.repeated_preview_summary,
+                            effectiveCount,
+                            effectiveMinutes,
+                            effectiveTimeout,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textOnCarbon,
+                    )
+                    if (effectiveCount >= effectiveMinutes) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.repeated_count_minutes_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.warning,
+                        )
+                    }
+                }
+            }
         }
-        Text(
-            stringResource(R.string.repeated_burst_timeout_helper_text),
-            fontSize = Dimension.DESCRIPTION_FONT_SIZE,
-            lineHeight = Dimension.DESCRIPTION_LINE_SIZE,
-            modifier = Modifier.padding(horizontal = Dimension.TEXT_FIELD_DESCRIPTION_HORIZONTAL_PADDING)
-        )
+
+        PrecisionCard(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PrecisionTextField(
+                        label = stringResource(R.string.repeated_count),
+                        value = countText,
+                        singleLine = true,
+                        isError = countError,
+                        supportingText = if (countError) stringResource(R.string.repeated_count_error) else null,
+                        onValueChange = { newValue ->
+                            val filtered = newValue.filter { it.isDigit() }.take(3)
+                            countText = filtered
+                            val parsed = filtered.toIntOrNull()
+                            if (RepeatedRuleValidator.isValidCount(parsed) && parsed != null) {
+                                prefs.repeatedCount = parsed
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    PrecisionTextField(
+                        label = stringResource(R.string.repeated_minutes),
+                        value = minutesText,
+                        singleLine = true,
+                        isError = minutesError,
+                        supportingText = if (minutesError) stringResource(R.string.repeated_minutes_error) else null,
+                        onValueChange = { newValue ->
+                            val filtered = newValue.filter { it.isDigit() }.take(6)
+                            minutesText = filtered
+                            val parsed = filtered.toIntOrNull()
+                            if (RepeatedRuleValidator.isValidMinutes(parsed) && parsed != null) {
+                                prefs.repeatedMinutes = parsed
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.repeated_settings_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                PrecisionTextField(
+                    label = stringResource(R.string.repeated_burst_timeout_hint),
+                    value = timeoutText,
+                    singleLine = true,
+                    isError = timeoutError,
+                    supportingText = if (timeoutError) stringResource(R.string.repeated_timeout_error) else null,
+                    onValueChange = { newValue ->
+                        val filtered = newValue.filter { it.isDigit() }.take(6)
+                        timeoutText = filtered
+                        val parsed = filtered.toIntOrNull()
+                        if (RepeatedRuleValidator.isValidTimeoutSeconds(parsed) && parsed != null) {
+                            prefs.repeatedBurstTimeout = parsed
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Text(
+                    text = stringResource(R.string.repeated_burst_timeout_helper_text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+        }
     }
 }
 
 @Preview
 @Composable
 fun RepeatedScreenPreview() {
-    RepeatedScreen(Preferences(LocalContext.current)) { true }
+    SilenceTheme {
+        RepeatedScreen(Preferences(LocalContext.current)) { true }
+    }
 }

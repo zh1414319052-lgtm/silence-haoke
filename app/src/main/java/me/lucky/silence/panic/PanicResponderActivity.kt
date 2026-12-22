@@ -15,10 +15,15 @@ class PanicResponderActivity : ComponentActivity() {
             finishAndRemoveTask()
             return
         }
-        Preferences(this).isEnabled = false
+        val prefs = Preferences(this)
+        prefs.isEnabled = false
+        prefs.pauseUntilMillis = 0L
         Utils.updateMessagesEnabled(this)
-        if (PanicResponder.receivedTriggerFromConnectedApp(this))
-            AppDatabase.getInstance(this).allowNumberDao().deleteAll()
+        if (PanicResponder.receivedTriggerFromConnectedApp(this)) {
+            val db = AppDatabase.getInstance(this)
+            db.allowNumberDao().deleteAll()
+            db.screeningLogDao().deleteAll()
+        }
         finishAndRemoveTask()
     }
 }

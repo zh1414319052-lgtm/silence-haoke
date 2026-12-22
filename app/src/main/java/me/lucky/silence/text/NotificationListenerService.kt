@@ -5,54 +5,67 @@ import android.database.sqlite.SQLiteConstraintException
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.telephony.TelephonyManager
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import me.lucky.silence.AllowNumber
 import me.lucky.silence.AllowNumberDao
 import me.lucky.silence.AppDatabase
 import me.lucky.silence.Message
 import me.lucky.silence.Preferences
-import java.util.concurrent.TimeUnit
+import me.lucky.silence.Utils
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class NotificationListenerService : NotificationListenerService() {
     private val phoneNumberUtil = PhoneNumberUtil.getInstance()
     private lateinit var prefs: Preferences
     private lateinit var db: AllowNumberDao
-    private var telephonyManager: TelephonyManager? = null
+    private val workerExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
-        init()
-    }
-
-    private fun init() {
         prefs = Preferences(this)
         db = AppDatabase.getInstance(this).allowNumberDao()
-        telephonyManager = getSystemService(TelephonyManager::class.java)
+    }
+
+    override fun onDestroy() {
+        workerExecutor.shutdown()
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
-        if (sbn == null
-            || !prefs.messages.has(Message.NOTIFICATION)) return
-        var hasNumber = false
-        for (number in phoneNumberUtil
-            .findNumbers(
-                sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-                    ?: return,
-                telephonyManager?.networkCountryIso?.uppercase(),
-            )
-            .asSequence()
-            .map { it.number() }
-            .filter { phoneNumberUtil.getNumberType(it) == PhoneNumberUtil.PhoneNumberType.MOBILE }
-            .map { AllowNumber.new(it, prefs.messagesTtl) }
-        ) {
-            try { db.insert(number) } catch (_: SQLiteConstraintException) { db.update(number) }
-            hasNumber = true
+        if (sbn == null || !prefs.messages.has(Message.NOTIFICATION)) return
+        val extras = sbn.notification?.extras ?: return
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        val normalText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val combinedText = when {
+            !bigText.isNullOrBlank() && !normalText.isNullOrBlank() && bigText != normalText ->
+                "$bigText\n$normalText"
+            !bigText.isNullOrBlank() -> bigText
+            !normalText.isNullOrBlank() -> normalText
+            else -> return
         }
-        if (hasNumber) scheduleCleanup()
+        val ttlMinutes = prefs.messagesTtl
+        val countryCode = Utils.resolveCountryIso(this)
+        val appCtx = applicationContext
+        workerExecutor.execute {
+            var hasNumber = false
+            for (number in phoneNumberUtil
+                .findNumbers(combinedText, countryCode)
+                .asSequence()
+                .map { it.number() }
+                .filter { phoneNumberUtil.getNumberType(it) == PhoneNumberUtil.PhoneNumberType.MOBILE }
+                .map { AllowNumber.new(it, ttlMinutes) }
+            ) {
+                try {
+                    db.insert(number)
+                } catch (_: SQLiteConstraintException) {
+                    db.update(number)
+                }
+                hasNumber = true
+            }
+            if (hasNumber) CleanupWorker.schedule(appCtx, ttlMinutes)
+        }
     }
 
     override fun onListenerConnected() {
@@ -60,11 +73,4 @@ class NotificationListenerService : NotificationListenerService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             migrateNotificationFilter(0, null)
     }
-
-    private fun scheduleCleanup() =
-        WorkManager
-            .getInstance(this)
-            .enqueue(OneTimeWorkRequestBuilder<CleanupWorker>()
-                .setInitialDelay(prefs.messagesTtl.toLong() + 5, TimeUnit.MINUTES)
-                .build())
 }

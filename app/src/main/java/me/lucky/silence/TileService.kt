@@ -1,10 +1,15 @@
 package me.lucky.silence
 
+import android.content.Context
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 class TileService : TileService() {
     private lateinit var prefs: Preferences
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -25,11 +30,13 @@ class TileService : TileService() {
     }
 
     private fun update() {
-        qsTile.state = when {
+        val tile = qsTile ?: return
+        tile.label = AppLocaleManager.wrapContext(this).getString(R.string.app_name)
+        tile.state = when {
             !Utils.hasCallScreeningRole(this) -> Tile.STATE_UNAVAILABLE
             prefs.isEnabled -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
-        qsTile.updateTile()
+        tile.updateTile()
     }
 }

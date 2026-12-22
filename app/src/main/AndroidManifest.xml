@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- if you are reading this >> you are awesome! -->
+    <!-- INTERNET is used strictly for HTTPS Ed25519-signed release update checks against haoke.org; call screening itself runs 100% offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -13,6 +15,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="true" />
 
     <application
+        android:name=".SilenceApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

@@ -28,9 +28,24 @@ class Preferences(ctx: Context) {
         const val REGEX_PATTERN_BLOCK = "regex_pattern_block"
         const val REGEX_SEP = ";"
 
+        // Haoke community enhancements (purely local preferences)
+        const val NUMBER_PRESETS = "haoke_number_presets"
+        const val BLOCK_ALLOW_STARRED = "haoke_block_allow_starred"
+        const val BLOCK_ALLOW_WHITELIST = "haoke_block_allow_whitelist"
+        const val PAUSE_UNTIL_MILLIS = "haoke_pause_until_millis"
+        const val SCHEDULE_ENABLED = "haoke_schedule_enabled"
+        const val SCHEDULE_START_MINUTES = "haoke_schedule_start_minutes"
+        const val SCHEDULE_END_MINUTES = "haoke_schedule_end_minutes"
+        const val SCHEDULE_DAYS_MASK = "haoke_schedule_days_mask"
+        const val SCHEDULE_MODE = "haoke_schedule_mode"
+        const val LOG_ALLOWED_CALLS = "haoke_log_allowed_calls"
+
         const val DEFAULT_REPEATED_COUNT = 3
         const val DEFAULT_REPEATED_MINUTES = 5
         const val DEFAULT_MESSAGES_TTL = 2 * 24 * 60
+        const val DEFAULT_SCHEDULE_START_MINUTES = 22 * 60 + 30 // 22:30
+        const val DEFAULT_SCHEDULE_END_MINUTES = 7 * 60 + 30    // 07:30
+        const val ALL_WEEKDAYS_MASK = 0b1111111                 // Mon..Sun
 
         // migration
         const val NOT_PLUS_NUMBERS_CHECKED = "not_plus_numbers_checked"
@@ -110,6 +125,56 @@ class Preferences(ctx: Context) {
         get() = prefs.getBoolean(BLOCK_ENABLED, false)
         set(value) = prefs.edit { putBoolean(BLOCK_ENABLED, value) }
 
+    var numberPresets: FlagSet<NumberPreset>
+        get() = FlagSet.from(prefs.getInt(NUMBER_PRESETS, 0))
+        set(flag) = prefs.edit { putInt(NUMBER_PRESETS, flag.value) }
+
+    var isBlockAllowStarredContacts: Boolean
+        get() = prefs.getBoolean(BLOCK_ALLOW_STARRED, false)
+        set(value) = prefs.edit { putBoolean(BLOCK_ALLOW_STARRED, value) }
+
+    var isBlockAllowWhitelist: Boolean
+        get() = prefs.getBoolean(BLOCK_ALLOW_WHITELIST, false)
+        set(value) = prefs.edit { putBoolean(BLOCK_ALLOW_WHITELIST, value) }
+
+    var pauseUntilMillis: Long
+        get() = prefs.getLong(PAUSE_UNTIL_MILLIS, 0L)
+        set(value) = prefs.edit { putLong(PAUSE_UNTIL_MILLIS, value) }
+
+    fun isPauseActive(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val until = pauseUntilMillis
+        if (until <= 0L) return false
+        if (nowMillis >= until) {
+            pauseUntilMillis = 0L
+            return false
+        }
+        return true
+    }
+
+    var isScheduleEnabled: Boolean
+        get() = prefs.getBoolean(SCHEDULE_ENABLED, false)
+        set(value) = prefs.edit { putBoolean(SCHEDULE_ENABLED, value) }
+
+    var scheduleStartMinutes: Int
+        get() = prefs.getInt(SCHEDULE_START_MINUTES, DEFAULT_SCHEDULE_START_MINUTES)
+        set(value) = prefs.edit { putInt(SCHEDULE_START_MINUTES, value.coerceIn(0, 23 * 60 + 59)) }
+
+    var scheduleEndMinutes: Int
+        get() = prefs.getInt(SCHEDULE_END_MINUTES, DEFAULT_SCHEDULE_END_MINUTES)
+        set(value) = prefs.edit { putInt(SCHEDULE_END_MINUTES, value.coerceIn(0, 23 * 60 + 59)) }
+
+    var scheduleDaysMask: Int
+        get() = prefs.getInt(SCHEDULE_DAYS_MASK, ALL_WEEKDAYS_MASK)
+        set(value) = prefs.edit { putInt(SCHEDULE_DAYS_MASK, value and ALL_WEEKDAYS_MASK) }
+
+    var scheduleMode: ScheduleMode
+        get() = ScheduleMode.fromStorage(prefs.getString(SCHEDULE_MODE, ScheduleMode.BLOCK_ALL.name))
+        set(value) = prefs.edit { putString(SCHEDULE_MODE, value.name) }
+
+    var isLogAllowedCalls: Boolean
+        get() = prefs.getBoolean(LOG_ALLOWED_CALLS, false)
+        set(value) = prefs.edit { putBoolean(LOG_ALLOWED_CALLS, value) }
+
     fun setContacted(flag: Contact, enabled: Boolean) {
         contacted = contacted.with(flag, enabled)
     }
@@ -134,6 +199,10 @@ class Preferences(ctx: Context) {
         simBlock = simBlock.with(flag, enabled)
     }
 
+    fun setNumberPreset(flag: NumberPreset, enabled: Boolean) {
+        numberPresets = numberPresets.with(flag, enabled)
+    }
+
     var extra: FlagSet<Extra>
         get() = FlagSet.from(
             if (prefs.contains(EXTRA)) prefs.getInt(EXTRA, 0) else defaultExtra(),
@@ -154,7 +223,6 @@ class Preferences(ctx: Context) {
     fun runMigrationIfNeeded() {
         val currentVersion = prefs.getInt(MIGRATION_VERSION, 0)
         if (currentVersion < CURRENT_MIGRATION_VERSION) {
-            // Migration to fix default values
             resetToDefaults()
             prefs.edit { putInt(MIGRATION_VERSION, CURRENT_MIGRATION_VERSION) }
         }
@@ -177,6 +245,7 @@ class Preferences(ctx: Context) {
             flags = flags.or(Extra.STIR.value)
         return flags
     }
+
     var isRegexEnabled: Boolean
         get() = prefs.getBoolean(REGEX_ENABLED, false)
         set(value) = prefs.edit { putBoolean(REGEX_ENABLED, value) }
@@ -232,4 +301,22 @@ enum class ResponseOption(override val value: Int) : FlagValue {
 enum class Sim(override val value: Int) : FlagValue {
     SIM_1(1),
     SIM_2(1 shl 1),
+}
+
+enum class NumberPreset(override val value: Int) : FlagValue {
+    BLOCK_95_LONG(1),
+    BLOCK_400_800(1 shl 1),
+    BLOCK_VIRTUAL_CARRIER(1 shl 2),
+    BLOCK_OVERSEAS(1 shl 3),
+}
+
+enum class ScheduleMode {
+    BLOCK_ALL,
+    SCREEN_ONLY,
+    PAUSE;
+
+    companion object {
+        fun fromStorage(raw: String?): ScheduleMode =
+            entries.firstOrNull { it.name == raw } ?: BLOCK_ALL
+    }
 }

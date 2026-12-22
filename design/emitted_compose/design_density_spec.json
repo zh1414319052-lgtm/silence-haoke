@@ -1,0 +1,6 @@
+{
+  "schema": "haoke-android-density-spec-v1",
+  "targetLogicalWidthDp": 360.0,
+  "targetLogicalHeightDp": 792.0,
+  "backdropBlurNodes": []
+}

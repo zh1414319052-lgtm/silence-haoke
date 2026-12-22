@@ -3,6 +3,8 @@ package me.lucky.silence.ui.common
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -17,11 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun ClickableSwitchPreference(
     name: String,
     description: String,
+    summary: String? = null,
     getIsEnabled: () -> Boolean,
     setIsEnabled: (Boolean) -> Unit,
     onModuleClick: () -> Unit
@@ -31,11 +35,15 @@ fun ClickableSwitchPreference(
 
     Surface(
         modifier = Modifier
+            .fillMaxWidth()
             .padding(horizontal = Dimension.HORIZONTAL_PADDING)
             .clickable(onClick = onModuleClick)
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimension.PADDING)
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(Dimension.PADDING),
         ) {
             Column(
                 modifier = Modifier.weight(1f)
@@ -47,7 +55,16 @@ fun ClickableSwitchPreference(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (!summary.isNullOrBlank()) {
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
             VerticalDivider(
                 modifier = Modifier
@@ -55,10 +72,12 @@ fun ClickableSwitchPreference(
                     .height(Dimension.DIV_HEIGHT)
             )
             Switch(
-                checked = switchState, onCheckedChange = { newSwitchState ->
+                checked = switchState,
+                onCheckedChange = { newSwitchState ->
                     switchState = newSwitchState
                     setIsEnabled(newSwitchState)
-                }, modifier = Modifier.padding(horizontal = Dimension.HORIZONTAL_PADDING)
+                },
+                modifier = Modifier.padding(horizontal = Dimension.HORIZONTAL_PADDING)
             )
         }
     }

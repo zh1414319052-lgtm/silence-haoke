@@ -1,27 +1,29 @@
 package me.lucky.silence.ui.common
 
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.IntOffset
 
 object Animation {
-    private const val FADE_OUT_MILLIS = 75
-    private const val FADE_IN_MILLIS = 300
+    private const val ENTER_MILLIS = 220
+    private const val EXIT_MILLIS = 160
+
     val slideInEffect = tween<IntOffset>(
-        durationMillis = FADE_IN_MILLIS,
-        delayMillis = FADE_OUT_MILLIS,
-        easing = LinearOutSlowInEasing,
+        durationMillis = ENTER_MILLIS,
+        easing = FastOutSlowInEasing,
     )
-    val slideOutEffect = tween<IntOffset>(durationMillis = FADE_IN_MILLIS)
+    val slideOutEffect = tween<IntOffset>(
+        durationMillis = EXIT_MILLIS,
+        easing = FastOutLinearInEasing,
+    )
     val fadeOutEffect = tween<Float>(
-        durationMillis = FADE_OUT_MILLIS,
+        durationMillis = EXIT_MILLIS,
         easing = FastOutLinearInEasing,
     )
     val fadeInEffect = tween<Float>(
-        durationMillis = FADE_IN_MILLIS,
-        delayMillis = FADE_OUT_MILLIS,
-        easing = LinearOutSlowInEasing,
+        durationMillis = ENTER_MILLIS,
+        easing = FastOutSlowInEasing,
     )
-    val offsetFunc: (offsetForFullSlide: Int) -> Int = { it.div(5) }
+    val offsetFunc: (offsetForFullSlide: Int) -> Int = { (it * 0.18f).toInt() }
 }

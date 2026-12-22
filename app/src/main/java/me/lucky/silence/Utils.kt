@@ -7,8 +7,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.TelephonyManager
+import androidx.core.app.NotificationManagerCompat
+import me.lucky.silence.screening.PhoneMatchHelper
 import me.lucky.silence.text.NotificationListenerService
 import me.lucky.silence.text.SmsReceiver
+import java.util.Locale
 
 class Utils {
     companion object {
@@ -22,6 +25,24 @@ class Utils {
                 }
             }
             return false
+        }
+
+        fun hasNotificationListenerAccess(ctx: Context): Boolean {
+            return try {
+                NotificationManagerCompat.getEnabledListenerPackages(ctx)
+                    .contains(ctx.packageName)
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        fun resolveCountryIso(ctx: Context): String? {
+            val tm = ctx.getSystemService(TelephonyManager::class.java)
+            return PhoneMatchHelper.resolveCountryIso(
+                networkIso = tm?.networkCountryIso,
+                simIso = tm?.simCountryIso,
+                localeCountry = Locale.getDefault().country,
+            )
         }
 
         fun updateMessagesEnabled(ctx: Context) {
